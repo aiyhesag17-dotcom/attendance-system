@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Attendance Registration</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    <h2>Scan & Submit Attendance</h2>
+    <form id="attendanceForm">
+        <div class="form-group">
+            <label for="fullName">Full Name</label>
+            <input type="text" id="fullName" required placeholder="John Doe">
+        </div>
+        <div class="form-group">
+            <label for="studentId">Student ID</label>
+            <input type="text" id="studentId" required placeholder="2026-10432">
+        </div>
+        <div class="form-group">
+            <label for="courseSection">Course / Section</label>
+            <select id="courseSection" required>
+                <option value="">-- Select Section --</option>
+                <option value="CS-101A">CS-101A</option>
+                <option value="CS-101B">CS-101B</option>
+                <option value="IT-202">IT-202</option>
+            </select>
+        </div>
+        <button type="submit">Submit Present</button>
+    </form>
+    <p id="message"></p>
+</div>
+
+<script>
+    const WEB_APP_URL = "YOUR_DEPLOYED_WEB_APP_URL"; // https://script.google.com/macros/s/AKfycbzw7HUxwgUfAU5kAolf70VTGuuIRH4X0p1uYPgfpagl8Ww9N8RYrwKQiQgkG5LOo-Mi/exec
+
+    document.getElementById('attendanceForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const submitBtn = e.target.querySelector('button');
+        const msgEl = document.getElementById('message');
+        
+        const fullName = document.getElementById('fullName').value.trim();
+        const studentId = document.getElementById('studentId').value.trim();
+        const courseSection = document.getElementById('courseSection').value;
+        
+        // Handle client-side date & timezone details
+        const now = new Date();
+        const dateStr = now.toLocaleDateString(); // Local date format
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        // Duplicate prevention logic (Same student ID on the same day)
+        const lastSubmission = localStorage.getItem(`att_${studentId}`);
+        if (lastSubmission === dateStr) {
+            msgEl.style.color = "red";
+            msgEl.innerText = "Error: You have already submitted attendance for today!";
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerText = "Submitting...";
+        msgEl.innerText = "";
+
+        try {
+            // Send data securely to Google Sheet Backend via JSONP/Fetch POST
+            const response = await fetch(WEB_APP_URL, {
+                method: "POST",
+                mode: "no-cors", // Bypasses CORS browser restrictions for Google Apps Scripts
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ fullName, studentId, courseSection, dateStr, timeStr })
+            });
+
+            // Save submission key into browser storage
+            localStorage.setItem(`att_${studentId}`, dateStr);
+            
+            msgEl.style.color = "green";
+            msgEl.innerText = "Attendance recorded successfully! Status: Present";
+            document.getElementById('attendanceForm').reset();
+        } catch (error) {
+            msgEl.style.color = "red";
+            msgEl.innerText = "Network Error. Please try again.";
+            console.error(error);
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Submit Present";
+        }
+    });
+</script>
+</body>
+</html>
